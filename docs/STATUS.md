@@ -9,14 +9,18 @@ Scope change from the handoff (owner, 2026-12-17): the output is a CALL / PUT / 
 | Separate ASTRA ledger | Complete | `astra_calls` collection, append-only; model card `astra_meta/astra-v1.0` |
 | Reconciliation table | Partial | `audit/reconciliation.md`. Bar-level cross-check of each graded day against a second feed waits for Alpaca. Dec 1 prior close (-0.77 vs external) unresolved. |
 | Source inventory | Complete | README "Data", `audit/external_closes.csv` (sources per row) |
-| Reproduce A 22-10, C 11-4, brief 20-10 | Blocked | Needs SPY 5-min bars May 11 - Nov 12, 2026 from Alpaca. Denominators are short by 4, 1 and 2 days. |
+| Reproduce A 22-10, C 11-4, brief 20-10 | Partial | A reproduces 22-13 (+1 flat), B 16-10, C 11-4 (+1 flat), day counts exact. Brief 20-10 cannot be checked: the brief's own calls are in the ledger only from Sep 30. |
 | Frozen comparison forecast (09:20, 09:37 grade) | Complete, untested live | Tasks at 6:21 / 6:38 PT from 2026-12-18. Rules in `astra/frozen.py`; script dry-run on today's chart gives CALL 0.62 Setup A, same as legacy. |
 | Comparison report (vs 50%, always green, gap sign, brief, legacy; CIs; calibration) | Partial | Legacy period done in `audit/reconciliation.md`. ASTRA's own report needs live days. |
-| Tests | Complete for what exists | 20 passing: late calls, +/-2c flats, exact gap thresholds, print window, zero gap, missing inputs, audit totals. Breakout tests (missing bars, failed confirmation, same-bar stop/target) come with the breakout code. |
-| Breakout test (OR5/15/30) | Not started | Waits for Alpaca history; free IEX volume may force the relative-volume and VWAP filters to be labelled as proxies. |
-| Daily 1-min bar collection | Not started | Will run on the Mac with Alpaca keys. |
-| FVG, retest, measured-move, trailing exits | Not started | After the base breakout. |
-| Walk-forward (5 years, 24m dev / 6m val, 12m holdout) | Not started | Depends on how much free history Alpaca returns. |
+| Tests | Complete | 33 passing, incl. breakout: failed confirmation, no retry, same-bar stop/target, gap through stop, early exit, missing bars, zero width, 10:30 boundary, level filter, side restriction. |
+| Breakout test (OR5/15/30) | Complete (underlying) | `research/out/breakout_report.md`. SIP data, exact VWAP. Entry is a bar proxy; news filter has no calendar. |
+| History pull | Complete | `data/fetch_alpaca.py`; 1,395 sessions 2021-06..2026-12 on the Mac in ~/astra-data (not in the repo). |
+| Daily forward collection | Not started | Rerunning the fetch script monthly covers it; no task created yet. |
+| FVG, retest, measured-move, trailing exits | Not started | Base breakout shows no edge; recommend not spending effort here before the first-candle work. |
+| Walk-forward (24m dev / 6m val, 12m holdout) | Complete | 5.5 years available; holdout Dec 17 2025 - Dec 16 2026 run once. |
+| First-candle rules over 5.5 years | Complete | `research/out/firstcandle_report.md` |
+| Bootstrap, stresses, hurdles | Complete | Breakout report sections 2, 4, 6. |
+| Hypotheses log | Complete | `docs/HYPOTHESES.md` |
 | Option expectancy, $60 feasibility | Out of scope | Owner decision. |
 | Morning checklist | Complete | `docs/MORNING_CHECKLIST.md` |
 
