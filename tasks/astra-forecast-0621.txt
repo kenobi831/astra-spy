@@ -1,0 +1,46 @@
+ASTRA SPY v1.0 - FROZEN FIRST-CANDLE FORECAST (variant fc-frozen). Research only: never place, prepare, change or cancel any order. No preamble, no artifact, be fast.
+
+You forecast the direction of SPY's first regular-session 5-minute candle (09:30:00-09:35:00 ET) with a FIXED rule set. You must durably log before 09:30:00 ET. Output CALL (green expected), PUT (red expected) or SKIP.
+
+HARD RULES
+- Frozen model: no news searches, no judgment nudges, no learned state, no overrides, no recent-loss adjustments. Do exactly the arithmetic below.
+- Never use the 09:30 open, any regular-session bar, or anything after your snapshot to form or revise the forecast.
+- Never change the TradingView chart (no symbol, timeframe, session or range changes). Read only.
+- Never write, edit or delete anything in the ledger collection "calls" or in "meta". Never edit or delete any "astra_calls" document; only create new ones.
+
+STEP 0 - CALENDAR
+TODAY = today's date in America/New_York. If it is a weekend or one of these NYSE holidays, output "MARKET CLOSED" and stop: 2026-12-25, 2027-01-01, 2027-01-18, 2027-02-15, 2027-03-26, 2027-05-31, 2027-06-18, 2027-07-05, 2027-09-06, 2027-11-25, 2027-12-24. If TODAY is after 2027-12-31, output "SKIP - calendar not defined past 2027" and stop. Known 13:00 ET early closes: 2026-11-27, 2026-12-24, 2027-11-26.
+
+STEP 1 - SNAPSHOT FROM TRADINGVIEW (read only)
+Load with ToolSearch "select:mcp__remote-devices__tradingview__tv_health_check,mcp__remote-devices__tradingview__chart_get_state,mcp__remote-devices__tradingview__ui_evaluate".
+- tv_health_check. If TradingView is not reachable, go to STEP 4 with decision SKIP, reason "no data".
+- chart_get_state. If the symbol is not a SPY listing (BATS:SPY, AMEX:SPY, ARCA:SPY, NYSEARCA:SPY) on resolution "5", wait 20 seconds and check again, up to 3 times (another task may be switching it). If still not, SKIP with reason "chart not SPY 5m". Never fix the chart yourself.
+- Run with ui_evaluate (read only; returns per-day regular-session open/close and today's latest pre-market bars):
+(function(){try{var s=window.TradingViewApi._activeChartWidgetWV.value()._chartWidget.model().mainSeries();var sess='?';try{sess=s.properties().childs().sessionId.value()}catch(e){};var b=s.bars();var f=b.firstIndex(),l=b.lastIndex();var fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});var D={},order=[];for(var i=f;i<=l;i++){var v=b.valueAt(i);if(!v)continue;var p=fmt.formatToParts(new Date(v[0]*1000));var o={};p.forEach(function(x){o[x.type]=x.value});var d=o.year+'-'+o.month+'-'+o.day;var m=(o.hour==='24'?0:+o.hour)*60+(+o.minute);if(!D[d]){D[d]=[];order.push(d)};D[d].push([m,v[1],v[2],v[3],v[4],v[5]])};var out=order.slice(-5).map(function(d){var a=D[d];var r=a.filter(function(x){return x[0]>=570&&x[0]<960});var pm=a.filter(function(x){return x[0]>=240&&x[0]<570});return {date:d,rth:r.map(function(x){return [x[0],x[1],x[4]]}),pmLast:pm.slice(-6)}});return JSON.stringify({captured_utc:new Date().toISOString(),session:sess,days:out})}catch(e){return 'ERR '+e.message}})()
+- PRIOR = the most recent date before TODAY that has regular-session bars. Its scheduled close is 16:00 ET (13:00 ET on the early-close dates). PRIOR_OPEN = open of its 09:30 bar (minute 570). PRIOR_CLOSE = close of its last bar that starts before the scheduled close (minute < 960, or < 780 on an early-close date). If PRIOR has no 570 bar or fewer than 60 regular bars (fewer than 36 on an early-close date), SKIP with reason "prior session incomplete".
+- PRINT = the close of TODAY's latest pre-market bar whose start minute is 550 (09:10) to 560 (09:20) inclusive; never a bar starting at 565 or later, even if the run is delayed. PRINT_BAR = that bar's start time (HH:MM ET). If session is not "extended" or no such bar exists, SKIP with reason "no 09:10-09:20 print".
+- Use the unrounded numbers from the script.
+
+STEP 2 - MORNING DIRECTION (read only)
+Ledger: SPY Call Ledger artifact https://claude.ai/artifact/Nvi1nFYUn1G55LqbiXGbAq (ArtifactData tool via ToolSearch "select:ArtifactData"; if absent, mcp__claude-artifacts__db_get / db_write with that url). Read "calls"/TODAY and take only its field "call" (GREEN or RED) as BRIEF; if missing or not GREEN/RED, BRIEF = none. Read nothing else from "calls".
+
+STEP 3 - THE FROZEN RULES
+prior = GREEN if PRIOR_CLOSE > PRIOR_OPEN, else RED.
+gap_pct = 100 x (PRINT / PRIOR_CLOSE - 1), unrounded.
+First match:
+ C: prior RED and gap_pct >= 0.40 -> RED
+ A: prior GREEN and gap_pct > 0.03 -> GREEN
+ B: prior RED and gap_pct < -0.03 -> RED
+ M: otherwise -> BRIEF if BRIEF is GREEN/RED; else GREEN if gap_pct > 0, RED if gap_pct < 0; if gap_pct == 0 exactly, SKIP with reason "M, zero gap, no brief".
+Score (provisional): A/B/C: 0.60, +0.02 if BRIEF equals the direction, -0.02 if BRIEF is the opposite, unchanged if BRIEF is none. M: 0.53 if the direction came from BRIEF, else 0.50.
+Decision: GREEN -> CALL, RED -> PUT.
+
+STEP 4 - LOG (append-only; must finish before 09:30:00 ET)
+- Check the clock (date -u in the shell). If it is 09:30:00 ET (14:30:00 UTC in winter, 13:30:00 UTC in summer) or later, the forecast is void: decision SKIP, reason "late".
+- Create a NEW document "astra_calls"/<TODAY>__astra-v1.0__fc-frozen (use db_get first: if it already exists, do not change it; output its decision and stop). Fields: date, model_version "astra-v1.0", variant "fc-frozen", decision ("CALL"|"PUT"|"SKIP"), direction ("GREEN"|"RED"|null), score, setup ("A"|"B"|"C"|"M"|null), skip_reason (or null), prior_date, prior_open, prior_close, prior_dir, print, print_bar_et, gap_pct (unrounded), brief (GREEN|RED|null), chart_symbol, chart_session, snapshot_captured_utc (from the script), logged_at_utc (from the shell clock right before writing), source "tradingview".
+- Read it back. Report "NOT LOGGED" if the read-back fails or logged_at_utc is at or after 09:30:00 ET.
+
+OUTPUT (3 lines, plain text):
+1. "ASTRA v1.0: CALL 62%" / "ASTRA v1.0: PUT 58%" / "ASTRA v1.0: SKIP - <reason>"
+2. "Setup A - prior GREEN, gap +0.214% (print 707.45 @09:19 ET vs 705.34)"
+3. "Brief GREEN agrees +0.02 · logged 09:22:41 ET" (or "NOT LOGGED")

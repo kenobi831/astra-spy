@@ -1,0 +1,41 @@
+Task: "First 5-min candle grade" (trig_01C9JqBbBSegWXDNyg3jk55D)
+Schedule: CRON_TZ=America/Los_Angeles 37 6 * * 1-5   model: claude-opus-5-5
+Version: as it stood before the 2026-12-17 15:15 UTC learning-loop edit (last updated 2026-12-16T15:17:50Z).
+Captured from list_triggers at 2026-12-17T15:06Z. Read-only snapshot.
+------------------------------------------------------------------------
+You grade today's call on SPY's FIRST 5-minute candle of the regular session (9:30:00-9:35:00 ET) from real bars. One job, done fast, no preamble, no artifact.
+
+STEP 0
+TODAY = today's date in America/New_York (YYYY-MM-DD). If the US stock market is closed today, output "MARKET CLOSED" and stop. If it is not yet 9:35:10 ET, wait until it is (sleep in the shell).
+
+STEP 1 - LEDGER
+The record is the SPY Call Ledger artifact https://claude.ai/artifact/Nvi1nFYUn1G55LqbiXGbAq . Use the ArtifactData tool with that url (load it with ToolSearch "select:ArtifactData"); if that tool does not exist, use mcp__claude-artifacts__db_list / db_get / db_write with slug Nvi1nFYUn1G55LqbiXGbAq. Collection "calls", doc_id = New York date.
+- List "calls" (limit 1000). TO GRADE = every day that has fc_call and no fc_result (today, plus any earlier day a previous run missed).
+- If nothing needs grading: output "NO FIRST-CANDLE CALL TO GRADE" and stop.
+
+STEP 2 - BARS FROM TRADINGVIEW ON THE USER'S MAC
+Use the TradingView tools on the user's computer (names start with mcp__remote-devices__tradingview__; load with ToolSearch "select:mcp__remote-devices__tradingview__tv_health_check,mcp__remote-devices__tradingview__tv_launch,mcp__remote-devices__tradingview__chart_get_state,mcp__remote-devices__tradingview__chart_set_symbol,mcp__remote-devices__tradingview__chart_set_timeframe,mcp__remote-devices__tradingview__ui_evaluate,mcp__remote-devices__tradingview__data_get_ohlcv").
+- tv_health_check; if it fails, tv_launch once, wait ~10 seconds, check again.
+- chart_get_state; if the chart is not SPY on the 5-minute timeframe, set symbol SPY and timeframe 5 and set them back at the end.
+- Run with ui_evaluate (returns the 9:30 ET 5-minute bar of each loaded day as [open, high, low, close, volume], and the 9:35 bar's close):
+(function(){try{var s=window.TradingViewApi._activeChartWidgetWV.value()._chartWidget.model().mainSeries();var b=s.bars();var f=b.firstIndex(),l=b.lastIndex();var fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});var out={};for(var i=f;i<=l;i++){var v=b.valueAt(i);if(!v)continue;var p=fmt.formatToParts(new Date(v[0]*1000));var o={};p.forEach(function(x){o[x.type]=x.value});var d=o.year+'-'+o.month+'-'+o.day;var m=(+o.hour)*60+(+o.minute);if(m===570){out[d]={bar:[v[1],v[2],v[3],v[4],v[5]]}}else if(m===575&&out[d]){out[d].c935=v[4]}};return JSON.stringify({lastBarUTC:new Date(b.valueAt(l)[0]*1000).toISOString(),days:out})}catch(e){return 'ERR '+e.message}})()
+- Today's 9:30 bar is only final once a 9:35 bar exists (lastBarUTC at or after 9:35 ET). If it does not exist yet, wait 15 seconds and run again.
+- If an older day to grade is not in the result, it is not loaded: leave it ungraded and mention it in the output.
+- If TradingView cannot be reached, try WebFetch https://query1.finance.yahoo.com/v8/finance/chart/SPY?range=1d&interval=5m for the 9:30 bar. If neither works, do not guess from index prints: output "NOT GRADED - no 5-min bars" and stop (the next run catches up).
+
+STEP 3 - GRADE (for each day to grade)
+- fc_result: "GREEN" if close - open > 0.02, "RED" if close - open < -0.02, else "FLAT" (not scored).
+- fc_correct: true if fc_result equals fc_call, false if not, null if FLAT.
+- fc_brier: if correct (1 - fc_prob)^2, if wrong fc_prob^2, null if FLAT; 4 decimals.
+- Also record fc_open, fc_high, fc_low, fc_close, fc_move (close - open, 2 decimals), fc_actual_gap_pct ((fc_open - fc_prev_close) / fc_prev_close x 100, 2 decimals; shows whether the gap seen at 9:20 held to the open), fc_next_candle ("GREEN"/"RED": did the 9:35 candle close above or below fc_close), fc_graded_at (UTC ISO), fc_grade_source ("tradingview BATS:SPY 5m" or "yahoo 5m").
+- Write these onto "calls"/<date>, keeping every existing field unchanged (read the document, add the fields, write back with if_version = the version you read). Never touch call, prob, result, correct, brier or any first_hour_* field.
+- Read back to confirm; if a write failed, start the output with "NOT SAVED".
+
+STEP 4 - RECORD
+From all days with fc_correct true/false after today's write: overall W-L, hit %, mean fc_brier, and W-L per fc_setup (A, B, C, M).
+
+OUTPUT (4 lines max, plain text):
+1. "FIRST CANDLE HIT - called GREEN 61%, actual GREEN 757.10 -> 757.92 (+0.82)" (or MISS / FLAT - not scored)
+2. "Setup A - gap seen +0.21%, actual +0.25%; next candle GREEN"
+3. "Record <W>-<L> · hit <x>% · Brier <b> · A x-y, B x-y, C x-y, M x-y"
+4. Only if needed: days left ungraded and why.

@@ -1,0 +1,25 @@
+brief,brier,call,close,correct,date,flags,gap_recomputed_ext,gap_seen,ledger_result,move_cents,open,prev_close_diff,prev_close_external,prev_close_ledger,prob,result,setup,signed_move,source,status,version
+,0.3721,GREEN,758.1,False,2026-11-13,late;web_derived_input;graded_by_eye,0.217,0.2,RED,-200,760.1,0.13,757.12,757.25,0.61,RED,A,-2.0,web,late,legacy-v0
+GREEN,0.1764,RED,747.76,True,2026-11-16,,-0.619,-0.6,RED,-190,749.66,-0.11,754.37,754.26,0.58,RED,B,1.9,tradingview,clean,legacy-v0
+,,,,,2026-11-17,,,,,,,,,,,,,,,missing,legacy-v0
+,,,,,2026-11-18,,,,,,,,,,,,,,,missing,legacy-v0
+GREEN,0.3364,RED,739.3,False,2026-11-19,,1.13,1.11,GREEN,184,737.46,0.13,730.2,730.33,0.58,GREEN,C,-1.84,tradingview,clean,legacy-v0
+RED,,RED,,,2026-11-20,web_derived_input,-0.865,-0.86,,,,-0.03,715.87,715.84,0.62,,B,,web,ungraded,legacy-v0
+GREEN,0.1764,RED,718.62,True,2026-11-23,web_derived_input,2.301,2.3,RED,-571,724.33,0.0,689.81,689.81,0.58,RED,C,5.71,web,web,legacy-v0
+RED,0.1444,RED,714.27,True,2026-11-24,,-1.07,-1.09,RED,-92,715.19,0.12,722.29,722.41,0.62,RED,B,0.92,tradingview,clean,legacy-v0
+RED,0.2209,RED,699.88,True,2026-11-25,,-2.112,-2.12,RED,-331,703.19,0.08,718.78,718.86,0.53,RED,M,3.31,tradingview,clean,legacy-v0
+GREEN,0.3844,GREEN,723.15,False,2026-11-27,early_close_day,1.496,1.49,RED,-271,725.86,0.06,716.7,716.76,0.62,RED,A,-2.71,tradingview,clean,legacy-v0
+GREEN,0.2209,GREEN,731.94,True,2026-11-30,prev_close_mismatch;prior_is_early_close,0.319,-0.05,GREEN,11,731.83,2.69,728.32,731.01,0.53,GREEN,M,0.11,tradingview,clean,legacy-v0
+RED,0.3364,GREEN,735.31,False,2026-12-01,prev_close_mismatch,0.319,0.42,RED,-19,735.5,-0.77,732.92,732.15,0.58,RED,A,-0.19,tradingview,clean,legacy-v0
+RED,0.2809,RED,738.21,False,2026-12-02,,0.007,-0.02,GREEN,26,737.95,0.2,739.05,739.25,0.53,GREEN,M,-0.26,tradingview,clean,legacy-v0
+RED,0.2809,RED,733.72,False,2026-12-03,,-0.716,-0.71,GREEN,65,733.07,-0.01,738.86,738.85,0.53,GREEN,M,-0.65,tradingview,clean,legacy-v0
+GREEN,0.2209,GREEN,735.74,True,2026-12-04,,-0.541,-0.52,GREEN,163,734.11,-0.19,739.18,738.99,0.53,GREEN,M,1.63,tradingview,clean,legacy-v0
+RED,0.1444,RED,724.43,True,2026-12-07,,-0.397,-0.41,RED,-40,724.83,0.11,728.08,728.19,0.62,RED,B,0.4,tradingview,clean,legacy-v0
+,,,,,2026-12-08,,,,,,,,,,,,,,,missing,legacy-v0
+GREEN,0.2209,GREEN,724.34,True,2026-12-09,,-0.123,-0.12,GREEN,212,722.22,0.0,724.36,724.36,0.53,GREEN,M,2.12,tradingview,clean,legacy-v0
+RED,0.2809,RED,721.12,False,2026-12-10,,-1.082,-1.06,GREEN,316,717.96,-0.13,724.75,724.62,0.53,GREEN,M,-3.16,tradingview,clean,legacy-v0
+GREEN,0.2209,GREEN,704.88,True,2026-12-11,,0.03,0.04,GREEN,203,702.85,-0.04,703.5,703.46,0.53,GREEN,M,2.03,tradingview,clean,legacy-v0
+GREEN,0.1444,GREEN,708.74,True,2026-12-14,,0.306,0.3,GREEN,119,707.55,0.05,705.29,705.34,0.62,GREEN,A,1.19,tradingview,clean,legacy-v0
+RED,0.1444,RED,700.74,True,2026-12-15,,,0.73,RED,-40,701.14,,,697.37,0.62,RED,C,0.4,tradingview,clean,legacy-v0
+,,,,,2026-12-16,,,,,,,,,,,,,,,missing,"legacy-v0b (Dec 16 prompt edit, content unrecorded)"
+GREEN,0.1444,GREEN,706.72,True,2026-12-17,,1.187,1.19,GREEN,182,704.9,0.0,696.1,696.1,0.62,GREEN,A,1.82,tradingview,clean,"legacy-v0b (Dec 16 prompt edit, content unrecorded)"

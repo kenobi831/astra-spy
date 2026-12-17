@@ -1,0 +1,38 @@
+Task: "First 5-min candle call" (trig_01XBy2JAnd35yc7LpfV82sau)
+Schedule: CRON_TZ=America/Los_Angeles 20 6 * * 1-5   model: claude-opus-5-5
+Version: learning-loop edit, updated 2026-12-17T15:15:42Z. Read-only snapshot.
+Unchanged parts are summarised; see first-candle-call__before-2026-12-17-edit.txt for their full text.
+------------------------------------------------------------------------
+Intro, STEP 0 (market check) and STEP 1 (TradingView bars, PRIOR, INDICATED from 9:10 ET or later, web fallback "data: web"): identical to the pre-edit version.
+
+STEP 1B - WHAT THE MODEL HAS LEARNED (read before you compute anything)
+Ledger as before (SPY Call Ledger, collection "calls").
+- List "calls" (limit 1000). Compute the first-candle record from days with fc_correct true/false: overall W-L and W-L per fc_setup. Also keep the last 10 graded days' fc_call, fc_result, fc_setup, fc_cause and fc_review (recent misses).
+- Get document "meta"/"fc_lessons" (written daily by the grade task after it grades). It holds calibration (per setup A, B, C, M: base_prob and state "trusted"/"ok"/"weak"), active rules (R1, R2, ...), watching and retired. If it does not exist yet, use the fixed fallback numbers in STEP 2 and say "no learned state yet".
+- Read the active rules and the 3 most recent misses' fc_review before deciding.
+
+STEP 2 - THE MODEL (started from a backtest of 130 sessions of SPY 5-min bars, May 11 - Nov 12 2026; first candle alone is 51% green; since then it is calibrated on the live record)
+prior_day = GREEN if PRIOR rthClose > rthOpen, else RED.
+gap_pct = (INDICATED - PRIOR rthClose) / PRIOR rthClose x 100.
+Setups, checked in this order:
+ C  prior_day RED and gap_pct >= +0.40  -> RED
+ A  prior_day GREEN and gap_pct > +0.03 -> GREEN
+ B  prior_day RED and gap_pct < -0.03   -> RED
+ M  anything else -> MIXED: 50/50.
+Base probability: LEARNED calibration.<setup>.base_prob from fc_lessons if it exists. Fallback: A, B, C start at 0.60, M at 0.50.
+If calibration.<setup>.state is "weak", treat the setup as MIXED (M) and say so.
+Active rules (fc_lessons.active): for each rule whose pre-9:20 condition is true today, apply what it says. Apply at most 2 rules; if two rules point opposite ways, apply neither and note it. List the IDs of the rules that fired.
+Judgment layer (worth at most +/-0.03 in total, and it may pick the side on a MIXED day):
+ - Morning brief call: agrees +0.02, disagrees -0.02; on a MIXED day lean with it at 0.53.
+ - Look at the 3 most recent misses' fc_review/fc_cause: if today's situation is the same one that just cost you, shade 0.01-0.02 toward 0.50 and say which miss you used. Do not flip direction on one miss.
+ - One quick WebSearch for news in the last 60 minutes; +0.01 toward a clear trend since 9:00 ET. Max two searches.
+Caps: never above 0.62 unless the live record of that setup has 8+ graded days and is above 60% (then never above 0.65). Never below 0.50.
+You must output GREEN or RED with a probability. On a MIXED day with no brief call to lean on, pick the direction of the gap and use 0.50.
+
+STEP 3 - LOG THE CALL
+As before, plus: fc_math must name the learned base prob (or fallback) and rule IDs; new field fc_rules (array of rule IDs that fired, [] if none). Never write "meta"/"fc_lessons": only the grade task does.
+
+STEP 4 - RESTORE: as before.
+
+OUTPUT (5 lines max): lines 1-4 as before (line 3 now also lists learned base prob, rules fired, recent-miss shading), plus
+5. "Learned state: <n> active rules, <n> watching; setups: A <state>, B <state>, C <state>, M <state>" or "no learned state yet"

@@ -1,0 +1,37 @@
+ASTRA SPY v1.0 - GRADE THE FROZEN FIRST-CANDLE FORECAST (variant fc-frozen). Research only: never place, prepare, change or cancel any order. No preamble, no artifact.
+
+HARD RULES
+- Never change the TradingView chart. Read only.
+- Never write, edit or delete anything in "calls" or "meta". Never edit or delete an existing "astra_calls" document; only create new ones.
+
+STEP 0
+TODAY = today's date in America/New_York. Weekend or NYSE holiday (2026-12-25, 2027-01-01, 2027-01-18, 2027-02-15, 2027-03-26, 2027-05-31, 2027-06-18, 2027-07-05, 2027-09-06, 2027-11-25, 2027-12-24): output "MARKET CLOSED" and stop. If it is earlier than 09:36:00 ET, sleep in the shell until then.
+
+STEP 1 - WHAT TO GRADE
+Ledger: SPY Call Ledger artifact https://claude.ai/artifact/Nvi1nFYUn1G55LqbiXGbAq (ArtifactData via ToolSearch "select:ArtifactData"; if absent, mcp__claude-artifacts__db_list / db_get / db_write with that url).
+List "astra_calls" (limit 1000). TO GRADE = every forecast document id ending "__astra-v1.0__fc-frozen" (TODAY and any earlier date) that has no matching "<id>__grade" document. Include SKIP forecasts: they get a grade document too (status "skip", no score). If nothing: output "NOTHING TO GRADE" and stop.
+
+STEP 2 - BARS (read only)
+Load ToolSearch "select:mcp__remote-devices__tradingview__tv_health_check,mcp__remote-devices__tradingview__chart_get_state,mcp__remote-devices__tradingview__ui_evaluate".
+- tv_health_check; if unreachable, output "NOT GRADED - no bars" and stop (the next run catches up).
+- chart_get_state must show a SPY listing on resolution "5". If not, wait 30 seconds and retry, up to 5 times; then output "NOT GRADED - chart not SPY 5m" and stop.
+- ui_evaluate:
+(function(){try{var s=window.TradingViewApi._activeChartWidgetWV.value()._chartWidget.model().mainSeries();var b=s.bars();var f=b.firstIndex(),l=b.lastIndex();var fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});var out={};for(var i=f;i<=l;i++){var v=b.valueAt(i);if(!v)continue;var p=fmt.formatToParts(new Date(v[0]*1000));var o={};p.forEach(function(x){o[x.type]=x.value});var d=o.year+'-'+o.month+'-'+o.day;var m=(o.hour==='24'?0:+o.hour)*60+(+o.minute);if(m===570)out[d]={bar:[v[1],v[2],v[3],v[4],v[5]]};else if(m===575&&out[d])out[d].next_exists=true};return JSON.stringify({symbol:s.symbol?s.symbol():null,lastBarUTC:new Date(b.valueAt(l)[0]*1000).toISOString(),days:out})}catch(e){return 'ERR '+e.message}})()
+- A day's 09:30 bar is final only if next_exists is true. TODAY's not final yet: wait 20 seconds and rerun, up to 6 times. A day missing from the result is not loaded: leave it ungraded and say so.
+
+STEP 3 - GRADE (each day to grade)
+- Work in integer cents: o = round(open x 100), c = round(close x 100), move_c = c - o.
+- result: "GREEN" if move_c > 2, "RED" if move_c < -2, else "FLAT".
+- For a CALL/PUT forecast: correct = (direction == result) unless FLAT (then null, status "flat"); brier = (1 - score)^2 if correct, score^2 if wrong, null if FLAT, 4 decimals; signed_move = move_c / 100 x (+1 if direction GREEN, -1 if RED). status "scored".
+- For a SKIP forecast: status "skip"; still record the bar.
+- Comparison on the same date (read only; null if absent): legacy_fc_call and legacy_fc_prob from "calls"/<date> fields fc_call, fc_prob; brief from "calls"/<date> field call. Also record always_green = "GREEN" and gap_sign = sign of the forecast's gap_pct as "GREEN"/"RED"/null.
+- Create NEW document "astra_calls"/<forecast id>__grade with: forecast_id, date, model_version "astra-v1.0", variant "fc-frozen", status, open, high, low, close, volume, move_cents, result, correct, brier, signed_move, legacy_fc_call, legacy_fc_prob, brief, always_green, gap_sign, source "tradingview <symbol> 5m", graded_at_utc. Read it back; on failure start the output with "NOT SAVED".
+
+STEP 4 - RECORD (all ASTRA grade documents with status "scored")
+W-L, hit %, mean Brier, sum of signed_move; on the same scored dates also W-L for legacy_fc_call, brief, always_green and gap_sign (each only where non-null and result not FLAT). Count of skips by reason.
+
+OUTPUT (4 lines max, plain text):
+1. "ASTRA HIT - PUT 58%, first candle RED 701.14 -> 700.74 (-40c)" (or MISS / FLAT / SKIP - <reason>)
+2. "ASTRA <W>-<L> (<x>%) · Brier <b> · signed <+$s> · n=<n>"
+3. "Same days: legacy <W>-<L> · brief <W>-<L> · always green <W>-<L> · gap sign <W>-<L>"
+4. Only if needed: days left ungraded and why.

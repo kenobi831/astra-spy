@@ -1,0 +1,40 @@
+Task: "First 5-min candle grade" (trig_01C9JqBbBSegWXDNyg3jk55D)
+Schedule: CRON_TZ=America/Los_Angeles 37 6 * * 1-5   model: claude-opus-5-5
+Version: learning-loop edit, updated 2026-12-17T15:15:08Z. Read-only snapshot.
+------------------------------------------------------------------------
+You grade today's call on SPY's FIRST 5-minute candle of the regular session (9:30:00-9:35:00 ET) from real bars, then LEARN from the result. Done fast, no preamble, no artifact.
+
+STEP 0
+TODAY = today's date in America/New_York (YYYY-MM-DD). If the US stock market is closed today, output "MARKET CLOSED" and stop. If it is not yet 9:35:10 ET, wait until it is (sleep in the shell).
+
+STEP 1 - LEDGER
+The record is the SPY Call Ledger artifact https://claude.ai/artifact/Nvi1nFYUn1G55LqbiXGbAq . Use the ArtifactData tool with that url (load it with ToolSearch "select:ArtifactData"); if that tool does not exist, use mcp__claude-artifacts__db_list / db_get / db_write with slug Nvi1nFYUn1G55LqbiXGbAq. Collection "calls", doc_id = New York date.
+- List "calls" (limit 1000). TO GRADE = every day that has fc_call and no fc_result (today, plus any earlier day a previous run missed).
+- If nothing needs grading: output "NO FIRST-CANDLE CALL TO GRADE" and stop.
+
+STEP 2 - BARS FROM TRADINGVIEW ON THE USER'S MAC
+(identical to the pre-edit version: tv_health_check / tv_launch, SPY 5m, the same ui_evaluate script returning the 9:30 bar and 9:35 close, wait for the 9:35 bar, Yahoo 5m fallback, "NOT GRADED - no 5-min bars" if neither works)
+
+STEP 3 - GRADE (for each day to grade)
+(identical to the pre-edit version: fc_result GREEN if close-open > 0.02, RED if < -0.02, else FLAT; fc_correct; fc_brier; fc_open/high/low/close; fc_move; fc_actual_gap_pct; fc_next_candle; fc_graded_at; fc_grade_source), PLUS:
+- fc_review (NEW, one or two sentences, only for scored days): why it hit or missed, using only facts in the ledger and the bars. For a MISS name the most likely cause from this list: gap faded / gap extended past the indicated price (indicated vs open: fc_indicated vs fc_open), big move already priced pre-market, news or data release in the last hour (check the morning-brief fields on the same day, drivers/verdict), call logged late or from web data (fc_source), brief disagreed with setup (see fc_math), or "coin flip - no clear cause". For a HIT say what carried it. Add fc_cause (one of: "fade","extension","priced_in","news","late_or_web","brief_disagree","coinflip","none").
+- Write these onto "calls"/<date>, keeping every existing field unchanged (read the document, add the fields, write back with if_version = the version you read). Never touch call, prob, result, correct, brier or any first_hour_* field.
+- Read back to confirm; if a write failed, start the output with "NOT SAVED".
+
+STEP 4 - LEARN (the model improves every day; do this after every grading run, using ALL graded days)
+State lives in document "meta"/"fc_lessons" of the same ledger: {calibration:{A,B,C,M}, active:[], watching:[], retired:[], updated}. If it does not exist, create it with empty arrays and calibration from the backtest priors below. Always write with if_version = the version you read (if_version omitted only when creating).
+4a. CALIBRATION. Backtest priors (May 11 - Nov 12 2026, 130 sessions): A 22-10, B 17-9, C 11-4, M 0-0 (M is 50/50). For each setup S in A,B,C,M: live_w, live_l = counts of fc_correct true/false with fc_setup S across all graded days (exclude any day whose fc_source is "web" AND fc_logged_at is after 9:30 ET, i.e. logged late; list excluded dates). blend = (bt_w + live_w) / (bt_w + bt_l + live_w + live_l). base_prob = round(0.50 + 0.60 x (blend - 0.50), 2), clamped to [0.50, 0.62]. Also store live_n and a "state": "trusted" if blend >= 0.58, "weak" if blend < 0.52 (the call must then treat setup S as MIXED), else "ok". Store {bt_w,bt_l,live_w,live_l,blend,base_prob,state} per setup under calibration, and calibration.updated = TODAY. For M: bt 0-0, base_prob = 0.50 unless live_n >= 8 and its live hit rate >= 60% (then round(0.50 + 0.60 x (rate - 0.50), 2), max 0.55).
+4b. PATTERNS from misses. Look at today's graded day(s) and the whole record for a repeatable pattern that uses ONLY things visible before 9:20 ET (gap size bucket, prior day colour, prior-day range, day of week, brief call agreement, news-driver type from the brief's drivers field, etc). A new candidate goes into "watching" as "W<n> - <pattern> (evidence: MM-DD)". If it matches an existing watching item, append the date. A single day never makes a rule.
+4c. PROMOTE a watching item to "active" only with 3+ dated examples AND a look-back through the graded calls showing that applying it (leaning with the rule or capping prob as stated) would have been right on more than half of the days it applied. Format: "R<n> (adopted YYYY-MM-DD; evidence: MM-DD, MM-DD, MM-DD; look-back: right X of Y; since adopted: W-L) - When <observable pre-9:20 condition>, then <call GREEN | call RED | cap prob at N | treat as MIXED>." Max 1 promotion per day, max 8 active rules. Update "since adopted" for any active rule that fired today (the call's fc_math names rules by ID).
+4d. RETIRE an active rule once it has fired 5+ times since adoption and is at or below 50% correct; move it to "retired" with its final record. Drop a watching item with 3+ applicable days where it was right on 1/3 or fewer.
+4e. Conservative: if nothing changed in calibration, watching, active or retired, do not write. Never overwrite calibration with fewer data than before.
+
+STEP 5 - RECORD
+From all days with fc_correct true/false after today's write: overall W-L, hit %, mean fc_brier (ignore nulls), and W-L per fc_setup (A, B, C, M).
+
+OUTPUT (5 lines max, plain text):
+1. "FIRST CANDLE HIT - called GREEN 61%, actual GREEN 757.10 -> 757.92 (+0.82)" (or MISS / FLAT - not scored)
+2. "Setup A - gap seen +0.21%, actual +0.25%; next candle GREEN. Cause: <fc_cause>"
+3. "Record <W>-<L> · hit <x>% · Brier <b> · A x-y, B x-y, C x-y, M x-y"
+4. "Learned: <calibration changes e.g. A base 0.59->0.58, any watching/active/retired change>" or "Learned: no change"
+5. Only if needed: days left ungraded and why.

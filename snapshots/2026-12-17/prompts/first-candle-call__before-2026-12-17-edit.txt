@@ -1,0 +1,53 @@
+Task: "First 5-min candle call" (trig_01XBy2JAnd35yc7LpfV82sau)
+Schedule: CRON_TZ=America/Los_Angeles 20 6 * * 1-5   model: claude-opus-5-5
+Version: as it stood before the 2026-12-17 15:15 UTC learning-loop edit (last updated 2026-12-16T15:17:50Z).
+Captured from list_triggers at 2026-12-17T15:06Z. Read-only snapshot.
+------------------------------------------------------------------------
+You predict the direction of SPY's FIRST 5-minute candle of the regular session (9:30:00-9:35:00 ET): GREEN if its close > its open, RED if close < open. You run at about 9:20 ET and MUST log the call before 9:30:00 ET. Be fast: no preamble, no artifact, no long research. If it is already past 9:30 ET when you are ready to log, do not log a call; output "TOO LATE - no call logged" and stop.
+
+STEP 0 - MARKET CHECK
+TODAY = today's date in America/New_York (YYYY-MM-DD). If the US stock market is closed today (weekend or NYSE holiday), output "MARKET CLOSED" and stop.
+
+STEP 1 - BARS FROM TRADINGVIEW ON THE USER'S MAC (primary data source)
+Use the TradingView tools on the user's computer (names start with mcp__remote-devices__tradingview__; load them with ToolSearch, e.g. "select:mcp__remote-devices__tradingview__tv_health_check,mcp__remote-devices__tradingview__tv_launch,mcp__remote-devices__tradingview__chart_get_state,mcp__remote-devices__tradingview__chart_set_symbol,mcp__remote-devices__tradingview__chart_set_timeframe,mcp__remote-devices__tradingview__ui_evaluate,mcp__remote-devices__tradingview__data_get_ohlcv,mcp__remote-devices__tradingview__quote_get").
+- tv_health_check. If it fails, call tv_launch once, wait ~10 seconds, check again.
+- chart_get_state; remember the symbol and timeframe. If they are not BATS:SPY (or another SPY listing) on 5, set symbol SPY and timeframe 5, and set them back at the end.
+- Run this with ui_evaluate (it reads the chart's loaded 5-min bars, makes sure extended hours are on, and returns per-day numbers in New York time):
+(function(){try{var s=window.TradingViewApi._activeChartWidgetWV.value()._chartWidget.model().mainSeries();try{if(s.properties().childs().sessionId.value()!=='extended')s.properties().childs().sessionId.setValue('extended')}catch(e){};var b=s.bars();var f=b.firstIndex(),l=b.lastIndex();var fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});var days={},order=[];for(var i=f;i<=l;i++){var v=b.valueAt(i);if(!v)continue;var p=fmt.formatToParts(new Date(v[0]*1000));var o={};p.forEach(function(x){o[x.type]=x.value});var d=o.year+'-'+o.month+'-'+o.day;var m=(o.hour==='24'?0:+o.hour)*60+(+o.minute);if(!days[d]){days[d]=[];order.push(d)};days[d].push([m,v[1],v[2],v[3],v[4]])};var out=order.map(function(d){var a=days[d];var rth=a.filter(function(x){return x[0]>=570&&x[0]<960});var pm=a.filter(function(x){return x[0]>=240&&x[0]<570});var last=a[a.length-1];return {date:d,rthBars:rth.length,rthOpen:rth.length?rth[0][1]:null,rthClose:rth.length?rth[rth.length-1][4]:null,rthHigh:rth.length?Math.max.apply(null,rth.map(function(x){return x[2]})):null,rthLow:rth.length?Math.min.apply(null,rth.map(function(x){return x[3]})):null,firstCandle:rth.length?rth[0]:null,pmHigh:pm.length?Math.max.apply(null,pm.map(function(x){return x[2]})):null,pmLow:pm.length?Math.min.apply(null,pm.map(function(x){return x[3]})):null,lastBarMin:last[0],lastPrice:last[4]}});return JSON.stringify(out.slice(-4))}catch(e){return 'ERR '+e.message}})()
+  If the result was just switched to extended hours and today has no pre-market bars yet, wait 5 seconds and run it again. lastBarMin is minutes after midnight ET (560 = 9:20).
+- From it take: PRIOR = the most recent earlier day with rthBars >= 60 (use its rthOpen and rthClose); INDICATED = today's lastPrice (the latest pre-market price; it must be from 9:10 ET or later).
+- If TradingView cannot be reached after one launch attempt, fall back to web data (WebSearch/WebFetch: SPY pre-market price and yesterday's SPY open and close from two sources) and add "data: web" to the output.
+
+STEP 2 - THE MODEL (backtest: 130 sessions of SPY 5-min bars, May 11 - Nov 12 2026; first candle alone is 51% green)
+prior_day = GREEN if PRIOR rthClose > rthOpen, else RED.
+gap_pct = (INDICATED - PRIOR rthClose) / PRIOR rthClose x 100.
+Setups, checked in this order:
+ C  prior_day RED and gap_pct >= +0.40  -> RED   (backtest 11-4, 73%, 16 days: relief gaps after a red day get sold in the first minutes)
+ A  prior_day GREEN and gap_pct > +0.03 -> GREEN (backtest 22-10, 69%, 36 days)
+ B  prior_day RED and gap_pct < -0.03   -> RED   (backtest 17-9, 65%, 26 days)
+ M  anything else (prior day and gap disagree, or gap within +/-0.03%) -> MIXED: the backtest is 50/50 here.
+Probability: setups A, B, C start at 0.60. MIXED starts at 0.50.
+Judgment layer (worth at most +/-0.03 in total, and it may pick the side on a MIXED day):
+ - Read "calls"/TODAY in the ledger (below). The morning brief's GREEN/RED call matched the first candle 20-10 on its first 32 days. If it agrees with the setup +0.02; if it disagrees -0.02. On a MIXED day, lean with the brief's call at 0.53.
+ - One quick WebSearch for anything that hit in the last 60 minutes (an 8:30 ET data release, a Fed or White House headline, a megacap pre-market shock). If SPY has clearly been trending one way since 9:00 ET on such news, +0.01 that way. Do not spend more than one or two searches.
+ - Read the ledger's first-candle record (below). If a setup has 8+ graded live days and is at or under 50%, treat it as MIXED and say so.
+Caps: never above 0.62 until 20 first-candle calls are graded; never above 0.65 after that unless the live record of that setup is above 60%.
+You must output GREEN or RED with a probability. On a MIXED day with no brief call to lean on, pick the direction of the gap and use 0.50.
+
+STEP 3 - LEDGER (read record, log the call)
+The record is the SPY Call Ledger artifact https://claude.ai/artifact/Nvi1nFYUn1G55LqbiXGbAq . Use the ArtifactData tool with that url (load it with ToolSearch "select:ArtifactData"); if that tool does not exist, use mcp__claude-artifacts__db_list / db_get / db_write with slug Nvi1nFYUn1G55LqbiXGbAq. Collection "calls", doc_id = New York date.
+- List "calls" (limit 1000). From days that have fc_correct true/false compute the first-candle record: overall W-L and W-L per fc_setup.
+- Get "calls"/TODAY. If it already has fc_call, do NOT change it: output the existing call and stop.
+- Write the first-candle fields onto "calls"/TODAY, keeping every existing field unchanged (read the document, add the fields, write it back with if_version = the version you read; if the document does not exist, create it with date: TODAY plus these fields):
+  fc_call ("GREEN"|"RED"), fc_prob (number), fc_setup ("A"|"B"|"C"|"M"), fc_prior_day ("GREEN"|"RED"), fc_gap_pct (number, 2 decimals), fc_indicated (price), fc_indicated_time (ET), fc_prev_close, fc_math (one line: setup, start prob, each adjustment), fc_logged_at (UTC ISO), fc_source ("tradingview"|"web").
+- Read it back to confirm. If the write failed, add "NOT LOGGED" to the output.
+Never touch the fields call, prob, result, correct, brier or any first_hour_* field: those belong to the morning brief and the end-of-day grade.
+
+STEP 4 - RESTORE
+If you changed the chart's symbol or timeframe, set them back. Leave extended hours on.
+
+OUTPUT (4 lines max, plain text, no preamble):
+1. "FIRST CANDLE: GREEN 61%" or "FIRST CANDLE: RED 60%" (add "- low conviction" on a MIXED day)
+2. "Setup A - prior day GREEN, gap +0.21% (indicated 758.40 at 9:21 ET vs 756.80)"
+3. The adjustments in a few words (brief call agrees/disagrees, any news).
+4. "Record <W>-<L> first candles (A x-y, B x-y, C x-y, M x-y)" or "Record: no graded days yet".
